@@ -89,11 +89,21 @@ the file itself, offers a lookup by ISBN or DOI, then asks you to confirm. In a
 hurry, `--auto` accepts everything unattended and you can correct later with
 `doclib edit`.
 
+`--tag` tags every file in the batch. Under `--auto` the tags are applied as
+given; otherwise they come pre-selected for each document, to keep, untick or
+add to. Files already in the catalog get the tags added, so re-running an
+import over a folder is also a way to tag it.
+
+```sh
+doclib import ~/books/compilers --tag compilers --tag automata
+doclib import ~/papers/ml --auto --kind article --tag ml,to-read
+```
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `doclib import <path>` | Catalog files into every store. `--auto` skips prompts, `--kind` forces book/article |
+| `doclib import <path>` | Catalog files into every store. `--auto` skips prompts, `--kind` forces book/article, `--tag` tags them all |
 | `doclib search [query]` | Full-text search, printed as a table |
 | `doclib open [query]` | Search, pick, launch your reader |
 | `doclib copy [query] --to <dir>` | Export under a readable name. `--tag` copies a whole shelf |

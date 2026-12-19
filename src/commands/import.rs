@@ -21,7 +21,9 @@ pub fn run(
     path: &Path,
     auto: bool,
     forced_kind: Option<Kind>,
+    tags: &[String],
 ) -> Result<()> {
+    let tags = clean_tags(tags);
     let available = storage::check_ready(cfg)?;
 
     let files = collect(path);
@@ -46,7 +48,7 @@ pub fn run(
             );
         }
         println!("[{}/{}] {}", index + 1, files.len(), file.display());
-        match import_one(conn, cfg, &available.usable, file, auto, forced_kind) {
+        match import_one(conn, cfg, &available.usable, file, auto, forced_kind, &tags) {
             Ok(true) => added += 1,
             Ok(false) => skipped += 1,
             // Ctrl-C means stop, not "fail this one and carry on through the
@@ -96,10 +98,17 @@ fn import_one(
     file: &Path,
     auto: bool,
     forced_kind: Option<Kind>,
+    tags: &[String],
 ) -> Result<bool> {
     let hash = cache::hash_file(file)?;
     if let Some(existing) = db::find_by_hash(conn, &hash)? {
         println!("  already catalogued as {:?}", existing.title);
+        // Re-running an import with --tag over a folder is how a whole
+        // folder gets tagged, so the tags still apply here.
+        if !tags.is_empty() {
+            db::add_tags(conn, &existing.id, tags)?;
+            println!("  tagged {}", tags.join(", "));
+        }
         return Ok(false);
     }
 
@@ -141,15 +150,31 @@ fn import_one(
     // These bytes are catalogued again, so any pending purge no longer applies.
     db::forget_tombstone(conn, &hash)?;
 
-    if !auto {
-        let tags = ui::ask_tags(conn, &[], "  ")?;
-        if !tags.is_empty() {
-            db::set_tags(conn, &doc.id, &tags)?;
-        }
+    // Under --auto the --tag list is applied as is; otherwise it arrives
+    // pre-selected, to be kept, trimmed or added to for this one document.
+    let tags = if auto {
+        tags.to_vec()
+    } else {
+        ui::ask_tags(conn, tags, "  ")?
+    };
+    if !tags.is_empty() {
+        db::set_tags(conn, &doc.id, &tags)?;
     }
 
     println!("  added {:?}", doc.title);
     Ok(true)
+}
+
+fn clean_tags(tags: &[String]) -> Vec<String> {
+    let mut clean: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag = tag.trim();
+        if !tag.is_empty() && !clean.iter().any(|t| t == tag) {
+            clean.push(tag.to_string());
+        }
+    }
+    clean.sort();
+    clean
 }
 
 /// Copy into every store. A single failure is not fatal — `doclib update`

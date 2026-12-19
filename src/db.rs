@@ -371,26 +371,39 @@ pub fn set_tags(conn: &Connection, doc_id: &str, tags: &[String]) -> Result<()> 
         "DELETE FROM document_tags WHERE document_id = ?1",
         params![doc_id],
     )?;
+    attach_tags(&tx, doc_id, tags)?;
+    drop_orphan_tags(&tx)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Add tags to a document, keeping the ones it already carries.
+pub fn add_tags(conn: &Connection, doc_id: &str, tags: &[String]) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    attach_tags(&tx, doc_id, tags)?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn attach_tags(conn: &Connection, doc_id: &str, tags: &[String]) -> Result<()> {
     for name in tags {
         let name = name.trim();
         if name.is_empty() {
             continue;
         }
-        tx.execute(
+        conn.execute(
             "INSERT OR IGNORE INTO tags (name) VALUES (?1)",
             params![name],
         )?;
         let tag_id: i64 =
-            tx.query_row("SELECT id FROM tags WHERE name = ?1", params![name], |r| {
+            conn.query_row("SELECT id FROM tags WHERE name = ?1", params![name], |r| {
                 r.get(0)
             })?;
-        tx.execute(
+        conn.execute(
             "INSERT OR IGNORE INTO document_tags (document_id, tag_id) VALUES (?1, ?2)",
             params![doc_id, tag_id],
         )?;
     }
-    drop_orphan_tags(&tx)?;
-    tx.commit()?;
     Ok(())
 }
 
@@ -541,6 +554,16 @@ mod tests {
         assert_eq!(tags_for(&conn, "a").unwrap(), vec!["types"]);
         // "theory" now has no documents, so it stops being a known tag.
         assert_eq!(all_tags(&conn).unwrap(), vec!["types"]);
+    }
+
+    #[test]
+    fn add_tags_keeps_the_existing_ones() {
+        let conn = memory_db();
+        insert(&conn, &doc("a", "Book", "Author", Kind::Book)).unwrap();
+        set_tags(&conn, "a", &["math".into()]).unwrap();
+
+        add_tags(&conn, "a", &["algebra".into(), "math".into(), " ".into()]).unwrap();
+        assert_eq!(tags_for(&conn, "a").unwrap(), vec!["algebra", "math"]);
     }
 
     #[test]

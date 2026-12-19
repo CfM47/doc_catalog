@@ -55,6 +55,10 @@ enum Command {
         /// Treat everything as this kind instead of guessing
         #[arg(long, value_parser = ["book", "article"])]
         kind: Option<String>,
+        /// Tag every imported document. Repeat it or separate with commas;
+        /// documents already in the catalog get the tags added too
+        #[arg(long = "tag", value_name = "TAG", value_delimiter = ',')]
+        tags: Vec<String>,
     },
     /// Full-text search over titles, authors, publishers and journals
     Search { query: Option<String> },
@@ -227,9 +231,12 @@ fn main() -> Result<()> {
     let conn = db::open(&cfg.db_path())?;
 
     match &cli.command {
-        Command::Import { path, auto, kind } => {
-            commands::import::run(&conn, &cfg, path, *auto, parse_kind(kind)?)
-        }
+        Command::Import {
+            path,
+            auto,
+            kind,
+            tags,
+        } => commands::import::run(&conn, &cfg, path, *auto, parse_kind(kind)?, tags),
         Command::Search { query } => commands::search::run(&conn, query.as_deref()),
         Command::Open { query } => commands::open::run(&conn, &cfg, query),
         Command::Copy {

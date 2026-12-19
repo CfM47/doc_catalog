@@ -194,6 +194,13 @@ pub fn ask_tags(conn: &Connection, current: &[String], label: &str) -> Result<Ve
 
     let mut options = vec![NEW_TAG.to_string()];
     options.extend(known.iter().cloned());
+    // Tags handed in that nobody uses yet (from `import --tag`, say) still
+    // have to be offered, or they would be silently dropped.
+    for tag in current {
+        if !options.contains(tag) {
+            options.push(tag.clone());
+        }
+    }
 
     let preselected: Vec<usize> = current
         .iter()
