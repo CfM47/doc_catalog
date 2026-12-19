@@ -39,6 +39,8 @@ Regulated grammars and automata               Alexander Meduna, Petr Ze…  book
 ## Features
 
 - **Tags, not folders.** A document belongs to as many tags as you like.
+- **Bulk tagging.** Tag a whole folder as you import it, or pick a batch of
+  documents already in the catalog and tag them in one go.
 - **Full-text search** over titles, authors, publishers and journals, via SQLite FTS5.
 - **Books and articles** in one catalog — ISBNs resolve against OpenLibrary,
   DOIs against Crossref, so one identifier fills in the whole record.
@@ -206,6 +208,10 @@ alone, so it is safe to run against a live catalog.
 doclib restore catalog.json
 doclib sync
 ```
+
+## Changelog
+
+What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
