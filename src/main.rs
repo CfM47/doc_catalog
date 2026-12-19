@@ -111,10 +111,19 @@ enum Command {
     },
     /// Show every tag with its document count
     Tags,
-    /// Edit the tags on one document
+    /// Edit the tags on one document, or on several with --many
     Tag {
         #[arg(default_value = "")]
         query: String,
+        /// Pick several documents and add tags to all of them
+        #[arg(long)]
+        many: bool,
+        /// Only offer documents without tags (implies --many)
+        #[arg(long)]
+        untagged: bool,
+        /// Remove tags from several documents instead (implies --many)
+        #[arg(long, conflicts_with = "untagged")]
+        remove: bool,
     },
     /// Write the catalog to JSON: the tags and corrections exist nowhere else
     Export {
@@ -255,7 +264,18 @@ fn main() -> Result<()> {
             commands::list::run(&conn, tag.as_deref(), parse_kind(kind)?)
         }
         Command::Tags => commands::list::tags(&conn),
-        Command::Tag { query } => commands::tag::run(&conn, query),
+        Command::Tag {
+            query,
+            many,
+            untagged,
+            remove,
+        } => {
+            if *many || *untagged || *remove {
+                commands::tag::run_many(&conn, query, *untagged, *remove)
+            } else {
+                commands::tag::run(&conn, query)
+            }
+        }
         Command::Export { file } => commands::export::export(&conn, file.as_deref()),
         Command::Restore { file } => commands::export::restore(&conn, &cfg, file),
         Command::Stats => commands::stats::run(&conn, &cfg),

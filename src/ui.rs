@@ -83,6 +83,43 @@ pub fn pick(docs: Vec<Document>, prompt: &str) -> Result<Option<Document>> {
     }
 }
 
+/// Pick any number of documents. Backing out picks none.
+pub fn pick_many(docs: Vec<Document>, prompt: &str, all_selected: bool) -> Result<Vec<Document>> {
+    let preselected: Vec<usize> = if all_selected {
+        (0..docs.len()).collect()
+    } else {
+        Vec::new()
+    };
+    let choices: Vec<Choice> = docs.into_iter().map(Choice).collect();
+    match MultiSelect::new(prompt, choices)
+        .with_default(&preselected)
+        .with_page_size(15)
+        .with_keep_filter(false)
+        .with_help_message("type to filter · space to toggle · → all · ← none · enter to confirm")
+        .prompt()
+    {
+        Ok(chosen) => Ok(chosen.into_iter().map(|choice| choice.0).collect()),
+        Err(inquire::InquireError::OperationCanceled)
+        | Err(inquire::InquireError::OperationInterrupted) => Ok(Vec::new()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Pick some of the given tags, none ticked to start with. Backing out picks none.
+pub fn pick_tags(options: Vec<String>, label: &str) -> Result<Vec<String>> {
+    match MultiSelect::new(label, options)
+        .with_page_size(15)
+        .with_keep_filter(false)
+        .with_help_message("type to filter · space to toggle · enter to confirm")
+        .prompt()
+    {
+        Ok(chosen) => Ok(chosen),
+        Err(inquire::InquireError::OperationCanceled)
+        | Err(inquire::InquireError::OperationInterrupted) => Ok(Vec::new()),
+        Err(e) => Err(e.into()),
+    }
+}
+
 pub fn ask(label: &str, default: Option<&str>) -> Result<String> {
     let mut prompt = Text::new(label);
     if let Some(default) = default {

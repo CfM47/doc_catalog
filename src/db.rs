@@ -385,6 +385,21 @@ pub fn add_tags(conn: &Connection, doc_id: &str, tags: &[String]) -> Result<()> 
     Ok(())
 }
 
+/// Take tags off a document, leaving the rest of its tags alone.
+pub fn remove_tags(conn: &Connection, doc_id: &str, tags: &[String]) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for name in tags {
+        tx.execute(
+            "DELETE FROM document_tags WHERE document_id = ?1 \
+             AND tag_id = (SELECT id FROM tags WHERE name = ?2)",
+            params![doc_id, name.trim()],
+        )?;
+    }
+    drop_orphan_tags(&tx)?;
+    tx.commit()?;
+    Ok(())
+}
+
 fn attach_tags(conn: &Connection, doc_id: &str, tags: &[String]) -> Result<()> {
     for name in tags {
         let name = name.trim();
@@ -564,6 +579,23 @@ mod tests {
 
         add_tags(&conn, "a", &["algebra".into(), "math".into(), " ".into()]).unwrap();
         assert_eq!(tags_for(&conn, "a").unwrap(), vec!["algebra", "math"]);
+    }
+
+    #[test]
+    fn remove_tags_only_takes_the_named_ones() {
+        let conn = memory_db();
+        insert(&conn, &doc("a", "First", "X", Kind::Book)).unwrap();
+        insert(&conn, &doc("b", "Second", "Y", Kind::Book)).unwrap();
+        set_tags(&conn, "a", &["keep".into(), "old".into()]).unwrap();
+        set_tags(&conn, "b", &["old".into()]).unwrap();
+
+        remove_tags(&conn, "a", &["old".into(), "missing".into()]).unwrap();
+        assert_eq!(tags_for(&conn, "a").unwrap(), vec!["keep"]);
+        assert_eq!(tags_for(&conn, "b").unwrap(), vec!["old"]);
+
+        remove_tags(&conn, "b", &["old".into()]).unwrap();
+        // "old" lost its last document, so it is no longer a known tag.
+        assert_eq!(all_tags(&conn).unwrap(), vec!["keep"]);
     }
 
     #[test]

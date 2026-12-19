@@ -111,7 +111,7 @@ doclib import ~/papers/ml --auto --kind article --tag ml,to-read
 | `doclib edit [query]` | Fix metadata. `--lookup` re-fetches from OpenLibrary/Crossref |
 | `doclib delete [query]` | Remove from the catalog. `--purge` also deletes the file |
 | `doclib list` | List everything. `--tag`, `--kind` to filter |
-| `doclib tag [query]` | Edit one document's tags |
+| `doclib tag [query]` | Edit one document's tags. `--many` tags several at once, `--untagged` offers only untagged ones, `--remove` takes tags off |
 | `doclib tags` | Every tag with its document count |
 | `doclib stats` | Totals, cache usage, and where metadata is missing |
 | `doclib export [file]` | Write the catalog to JSON (stdout if no file) |
@@ -126,6 +126,18 @@ doclib import ~/papers/ml --auto --kind article --tag ml,to-read
 Commands taking `[query]` fall through to an interactive picker when the query
 matches nothing or matches several things — so `doclib open` on its own is a
 perfectly good way to browse.
+
+## Tagging in bulk
+
+`doclib tag --many` picks several documents, then the tags to add to all of
+them. Tags they already carry stay. With a query, every match starts ticked;
+without one, the whole catalog is offered with nothing ticked.
+
+```sh
+doclib tag --many knuth          # tag every match for "knuth"
+doclib tag --untagged            # catch up after an `import --auto`
+doclib tag --remove compilers    # take tags off several documents
+```
 
 ## Configuration
 
